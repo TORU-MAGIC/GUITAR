@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🎸 左利きギターコード検索</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Helvetica Neue', Arial, 'Hiragino Sans', 'Meiryo', sans-serif;
+      background: #f0f2f5;
+      color: #333;
+      min-height: 100vh;
+    }
+    header {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      color: white;
+      padding: 18px 24px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.3);
+    }
+    header h1 { font-size: 22px; font-weight: bold; letter-spacing: .5px; }
+    header p  { font-size: 13px; color: #9ab; margin-top: 4px; }
+
+    .container { max-width: 960px; margin: 0 auto; padding: 20px 16px; }
+
+    /* ── タブ ── */
+    .tabs { display: flex; gap: 0; margin-bottom: 20px; }
+    .tab-btn {
+      flex: 1; max-width: 200px;
+      padding: 11px 0; cursor: pointer;
+      border: none; border-bottom: 3px solid #ddd;
+      background: transparent; font-size: 14px; font-weight: 700;
+      color: #999; transition: color .15s, border-color .15s;
+    }
+    .tab-btn.active { color: #e03; border-bottom-color: #e03; }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── 検索行 ── */
+    .search-row { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+    .chord-select-wrap { position: relative; flex: 1; max-width: 320px; }
+    #chord-input {
+      width: 100%; padding: 11px 14px;
+      border: 2px solid #ddd; border-radius: 10px;
+      font-size: 16px; background: white;
+      transition: border-color .15s; outline: none;
+    }
+    #chord-input:focus { border-color: #e03; }
+    #chord-dropdown {
+      position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+      background: white; border: 1px solid #ddd; border-radius: 10px;
+      box-shadow: 0 4px 16px rgba(0,0,0,.12);
+      max-height: 280px; overflow-y: auto; z-index: 100; display: none;
+    }
+    .dd-item {
+      padding: 10px 14px; cursor: pointer; font-size: 15px;
+      border-bottom: 1px solid #f5f5f5;
+    }
+    .dd-item:last-child { border-bottom: none; }
+    .dd-item:hover, .dd-item.focused { background: #fff0f0; color: #e03; }
+
+    #add-btn {
+      padding: 11px 22px; background: #e03; color: white;
+      border: none; border-radius: 10px; font-size: 14px;
+      font-weight: 700; cursor: pointer; white-space: nowrap;
+      transition: background .15s;
+    }
+    #add-btn:hover { background: #b00; }
+    #add-btn:disabled { background: #ccc; cursor: default; }
+
+    /* ── ルート音ボタン ── */
+    .root-bar {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      align-items: center; margin-bottom: 20px;
+    }
+    .root-bar-label { font-size: 12px; color: #888; font-weight: 700; margin-right: 4px; }
+    .root-btn {
+      padding: 6px 12px; border: 1.5px solid #ddd; border-radius: 8px;
+      background: white; font-size: 13px; font-weight: 700; color: #555;
+      cursor: pointer; transition: all .12s; min-width: 38px;
+    }
+    .root-btn:hover { border-color: #e03; color: #e03; }
+    .root-btn.active { background: #e03; color: white; border-color: #e03; }
+
+    /* ── コードカード ── */
+    .section-title {
+      font-size: 17px; font-weight: 700; margin-bottom: 14px;
+      padding-bottom: 8px; border-bottom: 2px solid #e8e8e8;
+    }
+    .chord-grid { display: flex; flex-wrap: wrap; gap: 16px; }
+    .chord-card {
+      background: white; border-radius: 14px;
+      padding: 14px 10px 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,.08);
+      text-align: center; min-width: 170px;
+      transition: box-shadow .15s, transform .1s;
+    }
+    .chord-card:hover {
+      box-shadow: 0 6px 20px rgba(0,0,0,.15);
+      transform: translateY(-2px);
+    }
+    .chord-card-label { font-size: 12px; color: #666; margin-top: 6px; }
+    .diff-stars { font-size: 12px; color: #d80; margin-top: 3px; letter-spacing: 1px; }
+
+    /* ── コード進行 ── */
+    .prog-scroll { overflow-x: auto; padding-bottom: 10px; }
+    .prog-row { display: flex; align-items: flex-start; gap: 4px; min-width: max-content; }
+    .prog-item {
+      display: flex; flex-direction: column; align-items: center;
+      background: white; border-radius: 14px; padding: 12px 8px 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.08);
+    }
+    .prog-arrow {
+      font-size: 22px; color: #bbb;
+      padding-top: 60px; flex-shrink: 0; user-select: none;
+    }
+    .prog-form-sel {
+      margin-top: 5px; font-size: 11px;
+      padding: 3px 6px; border-radius: 6px;
+      border: 1px solid #ddd; width: 100%;
+      cursor: pointer; background: #fafafa;
+    }
+    .prog-del-btn {
+      margin-top: 4px; background: transparent;
+      color: #bbb; border: 1px solid #e8e8e8;
+      font-size: 11px; padding: 2px 8px; border-radius: 6px;
+      cursor: pointer; transition: all .15s;
+    }
+    .prog-del-btn:hover { background: #fee; color: #c00; border-color: #c00; }
+
+    /* ── 移動コスト ── */
+    .cost-section { margin-top: 24px; }
+    .cost-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 5px 0; font-size: 13px;
+      border-bottom: 1px solid #f2f2f2;
+    }
+    .cost-chord { font-weight: 700; min-width: 110px; color: #444; }
+    .cost-bar-wrap { flex: 1; max-width: 200px; background: #f0f0f0; border-radius: 5px; height: 10px; }
+    .cost-bar-fill { height: 10px; background: linear-gradient(90deg,#4caf50,#ff9800,#e03); border-radius: 5px; transition: width .3s; }
+    .cost-num { color: #888; min-width: 36px; }
+
+    /* ── ボタン行 ── */
+    .btn-row { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+    .btn-opt { padding: 10px 18px; background: #555; color: white; border: none; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .btn-opt:hover { background: #333; }
+    .btn-clr { padding: 10px 18px; background: #999; color: white; border: none; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .btn-clr:hover { background: #666; }
+
+    .empty-msg { text-align: center; color: #bbb; font-size: 15px; padding: 40px 0; }
+
+    /* ── hint ── */
+    .hint-box {
+      background: #fffbe6; border: 1px solid #ffe082;
+      border-radius: 10px; padding: 10px 14px;
+      font-size: 13px; color: #7a6000; margin-bottom: 18px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🎸 左利きギターコード検索</h1>
+  <p>左利き用ミラー表示 ｜ コード進行の最適フォーム自動提案</p>
+</header>
+
+<div class="container">
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="showTab('search')">🔍 コード検索</button>
+    <button class="tab-btn"        onclick="showTab('prog')">🎵 コード進行</button>
+  </div>
+
+  <!-- ===== コード検索タブ ===== -->
+  <div id="tab-search" class="tab-panel active">
+    <div class="search-row">
+      <div class="chord-select-wrap">
+        <input id="chord-input" type="text" placeholder="コード名を入力 (例: Am, G7, F#m…)" autocomplete="off"
+               oninput="filterDropdown()" onfocus="showDropdown()" onkeydown="ddKeyNav(event)">
+        <div id="chord-dropdown"></div>
+      </div>
+      <button id="add-btn" disabled onclick="addToProg()">➕ 進行に追加</button>
+    </div>
+    <div class="root-bar" id="root-bar"></div>
+    <div id="chord-display"></div>
+  </div>
+
+  <!-- ===== コード進行タブ ===== -->
+  <div id="tab-prog" class="tab-panel">
+    <div class="hint-box">
+      💡 コード検索で「進行に追加」すると、直前コードから<strong>指の移動が最小</strong>になるフォームを自動選択します。
+    </div>
+    <div class="prog-scroll">
+      <div id="prog-display" class="prog-row"></div>
+    </div>
+    <div id="prog-cost"></div>
+    <div id="prog-buttons"></div>
+  </div>
+
+</div>
+
+<script>
+// ============================================================
+// コードDB  voicing:[E6,A5,D4,G3,B2,e1]  -1=ミュート 0=開放
+// barre:{fret, from_str(0=6弦), to_str(5=1弦)}
+// ※ ルート音順に並べて定義（ドロップダウンの表示順になる）
+// ============================================================
+const CHORD_DB = {
+  // ── C ──
+  "C": [
+    {label:"C (オープン)",        voicing:[-1,3,2,0,1,0],   barre:null,                           difficulty:2},
+    {label:"C (Aフォーム 3f)",    voicing:[-1,3,5,5,5,3],   barre:{fret:3,from_str:1,to_str:5},   difficulty:6},
+    {label:"C (Eフォーム 8f)",    voicing:[8,10,10,9,8,8],  barre:{fret:8,from_str:0,to_str:5},   difficulty:7},
+  ],
+  "Cm": [
+    {label:"Cm (Amフォーム 3f)",  voicing:[-1,3,5,5,4,3],   barre:{fret:3,from_str:1,to_str:5},   difficulty:6},
+    {label:"Cm (Emフォーム 8f)",  voicing:[8,10,10,8,8,8],  barre:{fret:8,from_str:0,to_str:5},   difficulty:7},
+  ],
+  "C7": [
+    {label:"C7 (オープン)",       voicing:[-1,3,2,3,1,0],   barre:null,                           difficulty:3},
+    {label:"C7 (A7フォーム 3f)",  voicing:[-1,3,5,3,5,3],   barre:{fret:3,from_str:1,to_str:5},   difficulty:5},
+  ],
+  "Cm7": [
+    {label:"Cm7 (Am7フォーム 3f)",voicing:[-1,3,5,3,4,3],   barre:{fret:3,from_str:1,to_str:5},   difficulty:5},
+  ],
+  "Cmaj7": [
+    {label:"Cmaj7 (オープン)",    voicing:[-1,3,2,0,0,0],   barre:null,                           difficulty:2},
+  ],
+  "Cadd9": [
+    {label:"Cadd9 (オープン)",    voicing:[-1,3,2,0,3,0],   barre:null,                           difficulty:3},
+  ],
+
+  // ── C# ──
+  "C#": [
+    {label:"C# (Aフォーム 4f)",   voicing:[-1,4,6,6,6,4],   barre:{fret:4,from_str:1,to_str:5},   difficulty:6},
+    {label:"C# (Eフォーム 9f)",   voicing:[9,11,11,10,9,9], barre:{fret:9,from_str:0,to_str:5},   difficulty:7},
+  ],
+  "C#m": [
+    {label:"C#m (Amフォーム 4f)", voicing:[-1,4,6,6,5,4],   barre:{fret:4,from_str:1,to_str:5},   difficulty:6},
+  ],
+  "C#7": [
+    {label:"C#7 (A7フォーム 4f)", voicing:[-1,4,6,4,6,4],   barre:{fret:4,from_str:1,to_str:5},   difficulty:5},
+  ],
+  "C#m7": [
+    {label:"C#m7 (Am7フォーム 4f)",voicing:[-1,4,6,4,5,4],  barre:{fret:4,from_str:1,to_str:5},   difficulty:5},
+  ],
+  "C#maj7": [
+    {label:"C#maj7 (Eフォーム 9f)",voicing:[9,11,10,10,9,9],barre:{fret:9,from_str:0,to_str:5},   difficulty:6},
+  ],
+
+  // ── D ──
+  "D": [
+    {label:"D (オープン)",        voicing:[-1,-1,0,2,3,2],  barre:null,                           difficulty:2},
+    {label:"D (Aフォーム 5f)",    voicing:[-1,5,7,7,7,5],   barre:{fret:5,from_str:1,to_str:5},   difficulty:6},
+  ],
+  "Dm": [
+    {label:"Dm (オープン)",       voicing:[-1,-1,0,2,3,1],  barre:null,                           difficulty:2},
+    {label:"Dm (Amフォーム 5f)",  voicing:[-1,5,7,7,6,5],   barre:{fret:5,from_str:1,to_str:5},   difficulty:6},
+  ],
+  "D7": [
+    {label:"D7 (オープン)",       voicing:[-1,-1,0,2,1,2],  barre:null,                           difficulty:2},
+  ],
+  "Dm7": [
+    {label:"Dm7 (オープン)",      voicing:[-1,-1,0,2,1,1],  barre:{fret:1,from_str:4,to_str:5},   difficulty:3},
+  ],
+  "Dmaj7": [
+    {label:"Dmaj7 (オープン)",    voicing:[-1,-1,0,2,2,2],  barre:{fret:2,from_str:3,to_str:5},   difficulty:3},
+  ],
+  "Dsus4": [
+    {label:"Dsus4 (オープン)",    voicing:[-1,-1,0,2,3,3],  barre:null,                           difficulty:2},
+  ],
+
+  // ── D# ──
+  "D#": [
+    {label:"D# (Aフォーム 6f)",   voicing:[-1,6,8,8,8,6],   barre:{fret:6,from_str:1,to_str:5},   difficulty:6},
+  ],
+  "D#m": [
+    {label:"D#m (Amフォーム 6f)", voicing:[-1,6,8,8,7,6],   barre:{fret:6,from_str:1,to_str:5},   difficulty:6},
+  ],
+  "D#7": [
+    {label:"D#7 (A7フォーム 6f)", voicing:[-1,6,8,6,8,6],   barre:{fret:6,from_str:1,to_str:5},   difficulty:5},
+  ],
+  "D#m7": [
+    {label:"D#m7 (Am7フォーム 6f)",voicing:[-1,6,8,6,7,6],  barre:{fret:6,from_str:1,to_str:5},   difficulty:5},
+  ],
+  "D#maj7": [
+    {label:"D#maj7 (Aフォーム 6f)",voicing:[-1,6,8,7,8,6],  barre:{fret:6,from_str:1,to_str:5},   difficulty:6},
+  ],
+
+  // ── E ──
+  "E": [
+    {label:"E (オープン)",        voicing:[0,2,2,1,0,0],    barre:null,                           difficulty:1},
+    {label:"E (Aフォーム 7f)",    voicing:[-1,7,9,9,9,7],   barre:{fret:7,from_str:1,to_str:5},   difficulty:6},
+  ],
+  "Em": [
+    {label:"Em (オープン)",       voicing:[0,2,2,0,0,0],    barre:null,                           difficulty:1},
+    {label:"Em (Amフォーム 7f)",  voicing:[-1,7,9,9,8,7],   barre:{fret:7,from_str:1,to_str:5},   difficulty:6},
+  ],
+  "E7": [
+    {label:"E7 (オープン)",       voicing:[0,2,0,1,0,0],    barre:null,                           difficulty:1},
+    {label:"E7 (オープン 6音)",   voicing:[0,2,2,1,3,0],    barre:null,                           difficulty:3},
+  ],
+  "Em7": [
+    {label:"Em7 (オープン)",      voicing:[0,2,0,0,0,0],    barre:null,                           difficulty:1},
+    {label:"Em7 (オープン 6音)",  voicing:[0,2,2,0,3,0],    barre:null,                           difficulty:2},
+  ],
+  "Emaj7": [
+    {label:"Emaj7 (オープン)",    voicing:[0,2,1,1,0,0],    barre:null,                           difficulty:2},
+  ],
+
+  // ── F ──
+  "F": [
+    {label:"F (バレー 1f)",       voicing:[1,3,3,2,1,1],    barre:{fret:1,from_str:0,to_str:5},   difficulty:5},
+    {label:"F (簡易版 4弦)",      voicing:[-1,-1,3,2,1,1],  barre:{fret:1,from_str:4,to_str:5},   difficulty:3},
+  ],
+  "Fm": [
+    {label:"Fm (バレー 1f)",      voicing:[1,3,3,1,1,1],    barre:{fret:1,from_str:0,to_str:5},   difficulty:6},
+  ],
+  "F7": [
+    {label:"F7 (バレー 1f)",      voicing:[1,3,1,2,1,1],    barre:{fret:1,from_str:0,to_str:5},   difficulty:5},
+  ],
+  "Fm7": [
+    {label:"Fm7 (バレー 1f)",     voicing:[1,3,1,1,1,1],    barre:{fret:1,from_str:0,to_str:5},   difficulty:5},
+  ],
+  "Fmaj7": [
+    {label:"Fmaj7 (オープン)",    voicing:[-1,-1,3,2,1,0],  barre:null,                           difficulty:3},
+  ],
+
+  // ── F# ──
+  "F#": [
+    {label:"F# (バレー 2f)",      voicing:[2,4,4,3,2,2],    barre:{fret:2,from_str:0,to_str:5},   difficulty:5},
+  ],
+  "F#m": [
+    {label:"F#m (バレー 2f)",     voicing:[2,4,4,2,2,2],    barre:{fret:2,from_str:0,to_str:5},   difficulty:6},
+  ],
+  "F#7": [
+    {label:"F#7 (バレー 2f)",     voicing:[2,4,2,3,2,2],    barre:{fret:2,from_str:0,to_str:5},   difficulty:5},
+  ],
+  "F#m7": [
+    {label:"F#m7 (バレー 2f)",    voicing:[2,4,2,2,2,2],    barre:{fret:2,from_str:0,to_str:5},   difficulty:5},
+  ],
+  "F#maj7": [
+    {label:"F#maj7 (バレー 2f)",  voicing:[2,4,3,3,2,2],    barre:{fret:2,from_str:0,to_str:5},   difficulty:6},
+  ],
+
+  // ── G ──
+  "G": [
+    {label:"G (オープン型1)",     voicing:[3,2,0,0,0,3],    barre:null,                           difficulty:2},
+    {label:"G (オープン型2)",     voicing:[3,2,0,0,3,3],    barre:null,                           difficulty:3},
+    {label:"G (Eフォーム 3f)",    voicing:[3,5,5,4,3,3],    barre:{fret:3,from_str:0,to_str:5},   difficulty:5},
+  ],
+  "Gm": [
+    {label:"Gm (バレー 3f)",      voicing:[3,5,5,3,3,3],    barre:{fret:3,from_str:0,to_str:5},   difficulty:6},
+  ],
+  "G7": [
+    {label:"G7 (オープン)",       voicing:[3,2,0,0,0,1],    barre:null,                           difficulty:2},
+  ],
+  "Gm7": [
+    {label:"Gm7 (バレー 3f)",     voicing:[3,5,3,3,3,3],    barre:{fret:3,from_str:0,to_str:5},   difficulty:5},
+  ],
+  "Gmaj7": [
+    {label:"Gmaj7 (オープン)",    voicing:[3,2,0,0,0,2],    barre:null,                           difficulty:2},
+  ],
+  "Gadd9": [
+    {label:"Gadd9 (オープン)",    voicing:[3,2,0,2,3,3],    barre:null,                           difficulty:3},
+  ],
+
+  // ── G# ──
+  "G#": [
+    {label:"G# (Eフォーム 4f)",   voicing:[4,6,6,5,4,4],    barre:{fret:4,from_str:0,to_str:5},   difficulty:5},
+  ],
+  "G#m": [
+    {label:"G#m (バレー 4f)",     voicing:[4,6,6,4,4,4],    barre:{fret:4,from_str:0,to_str:5},   difficulty:6},
+  ],
+  "G#7": [
+    {label:"G#7 (バレー 4f)",     voicing:[4,6,4,5,4,4],    barre:{fret:4,from_str:0,to_str:5},   difficulty:5},
+  ],
+  "G#m7": [
+    {label:"G#m7 (バレー 4f)",    voicing:[4,6,4,4,4,4],    barre:{fret:4,from_str:0,to_str:5},   difficulty:5},
+  ],
+  "G#maj7": [
+    {label:"G#maj7 (バレー 4f)",  voicing:[4,6,5,5,4,4],    barre:{fret:4,from_str:0,to_str:5},   difficulty:6},
+  ],
+
+  // ── A ──
+  "A": [
+    {label:"A (オープン)",        voicing:[-1,0,2,2,2,0],   barre:null,                           difficulty:2},
+    {label:"A (Eフォーム 5f)",    voicing:[5,7,7,6,5,5],    barre:{fret:5,from_str:0,to_str:5},   difficulty:5},
+  ],
+  "Am": [
+    {label:"Am (オープン)",       voicing:[-1,0,2,2,1,0],   barre:null,                           difficulty:1},
+    {label:"Am (Emフォーム 5f)",  voicing:[5,7,7,5,5,5],    barre:{fret:5,from_str:0,to_str:5},   difficulty:6},
+  ],
+  "A7": [
+    {label:"A7 (オープン)",       voicing:[-1,0,2,0,2,0],   barre:null,                           difficulty:1},
+  ],
+  "Am7": [
+    {label:"Am7 (オープン)",      voicing:[-1,0,2,0,1,0],   barre:null,                           difficulty:1},
+  ],
+  "Amaj7": [
+    {label:"Amaj7 (オープン)",    voicing:[-1,0,2,1,2,0],   barre:null,                           difficulty:3},
+  ],
+  "Asus2": [
+    {label:"Asus2 (オープン)",    voicing:[-1,0,2,2,0,0],   barre:null,                           difficulty:1},
+  ],
+  "Asus4": [
+    {label:"Asus4 (オープン)",    voicing:[-1,0,2,2,3,0],   barre:null,                           difficulty:2},
+  ],
+
+  // ── A# ──
+  "A#": [
+    {label:"A# (Aフォーム 1f)",   voicing:[-1,1,3,3,3,1],   barre:{fret:1,from_str:1,to_str:5},   difficulty:5},
+    {label:"A# (Eフォーム 6f)",   voicing:[6,8,8,7,6,6],    barre:{fret:6,from_str:0,to_str:5},   difficulty:6},
+  ],
+  "A#m": [
+    {label:"A#m (Amフォーム 1f)", voicing:[-1,1,3,3,2,1],   barre:{fret:1,from_str:1,to_str:5},   difficulty:5},
+    {label:"A#m (Emフォーム 6f)", voicing:[6,8,8,6,6,6],    barre:{fret:6,from_str:0,to_str:5},   difficulty:6},
+  ],
+  "A#7": [
+    {label:"A#7 (A7フォーム 1f)", voicing:[-1,1,3,1,3,1],   barre:{fret:1,from_str:1,to_str:5},   difficulty:4},
+  ],
+  "A#m7": [
+    {label:"A#m7 (Am7フォーム 1f)",voicing:[-1,1,3,1,2,1],  barre:{fret:1,from_str:1,to_str:5},   difficulty:4},
+  ],
+  "A#maj7": [
+    {label:"A#maj7 (バレー 6f)",  voicing:[6,8,7,7,6,6],    barre:{fret:6,from_str:0,to_str:5},   difficulty:6},
+  ],
+
+  // ── B ──
+  "B": [
+    {label:"B (Aフォーム 2f)",    voicing:[-1,2,4,4,4,2],   barre:{fret:2,from_str:1,to_str:5},   difficulty:5},
+    {label:"B (Eフォーム 7f)",    voicing:[7,9,9,8,7,7],    barre:{fret:7,from_str:0,to_str:5},   difficulty:6},
+  ],
+  "Bm": [
+    {label:"Bm (Amフォーム 2f)",  voicing:[-1,2,4,4,3,2],   barre:{fret:2,from_str:1,to_str:5},   difficulty:6},
+    {label:"Bm (Emフォーム 7f)",  voicing:[7,9,9,7,7,7],    barre:{fret:7,from_str:0,to_str:5},   difficulty:6},
+  ],
+  "B7": [
+    {label:"B7 (オープン)",       voicing:[-1,2,1,2,0,2],   barre:null,                           difficulty:3},
+  ],
+  "Bm7": [
+    {label:"Bm7 (Am7フォーム 2f)",voicing:[-1,2,4,2,3,2],   barre:{fret:2,from_str:1,to_str:5},   difficulty:5},
+  ],
+  "Bmaj7": [
+    {label:"Bmaj7 (バレー 7f)",   voicing:[7,9,8,8,7,7],    barre:{fret:7,from_str:0,to_str:5},   difficulty:6},
+  ],
+};
+const CHORD_NAMES = Object.keys(CHORD_DB);
+const ROOTS = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+// コード名からルート音を取り出す ( "C#m7" -> "C#" )
+function getRoot(name) {
+  return (name.length > 1 && name[1] === '#') ? name.slice(0,2) : name[0];
+}
+
+// ============================================================
+// SVG生成 （左利きミラー: 左→右 = e B G D A E）
+// ============================================================
+function chordToSVG(voicing, barre, title) {
+  const LBL = ['e','B','G','D','A','E'];
+  const disp = [...voicing].reverse();
+
+  const active = disp.filter(f => f > 0);
+  let sf = 1, nf = 5, nut = true;
+  if (active.length) {
+    const lo = Math.min(...active), hi = Math.max(...active);
+    sf  = lo <= 2 ? 1 : lo;
+    nut = lo <= 2;
+    nf  = Math.max(5, hi - sf + 2);
+  }
+  nf = Math.min(nf, 6);
+
+  const CW=26, FH=28, ML=34, MR=10, MT=54, MB=10, R=10;
+  const W = ML + CW*5 + MR;
+  const H = MT + FH*nf + MB;
+  const sx = i  => ML + i*CW;
+  const ny = fr => MT + (fr - sf + 0.5)*FH;
+  const ly = i  => MT + i*FH;
+
+  const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+  let g = '';
+  g += `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">`;
+  g += `<rect width="${W}" height="${H}" fill="white" rx="6"/>`;
+
+  // タイトル
+  g += `<text x="${W/2}" y="18" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="bold" fill="#111">${esc(title)}</text>`;
+
+  // 弦ラベル
+  LBL.forEach((l,i) =>
+    g += `<text x="${sx(i)}" y="38" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" fill="#666">${l}</text>`
+  );
+
+  // ハイポジ番号
+  if (!nut)
+    g += `<text x="${ML-4}" y="${ly(0)+FH/2+4}" text-anchor="end" font-family="Arial,sans-serif" font-size="11" fill="#666">${sf}f</text>`;
+
+  // ナット or 上端
+  if (nut)
+    g += `<line x1="${sx(0)}" y1="${ly(0)}" x2="${sx(5)}" y2="${ly(0)}" stroke="#222" stroke-width="5" stroke-linecap="square"/>`;
+  else
+    g += `<line x1="${sx(0)}" y1="${ly(0)}" x2="${sx(5)}" y2="${ly(0)}" stroke="#aaa" stroke-width="1.5"/>`;
+
+  // フレット線
+  for (let i=1;i<=nf;i++)
+    g += `<line x1="${sx(0)}" y1="${ly(i)}" x2="${sx(5)}" y2="${ly(i)}" stroke="#ccc" stroke-width="1.5"/>`;
+
+  // 弦（縦）
+  for (let i=0;i<6;i++)
+    g += `<line x1="${sx(i)}" y1="${ly(0)}" x2="${sx(i)}" y2="${ly(nf)}" stroke="#ccc" stroke-width="1.5"/>`;
+
+  // バレー
+  if (barre) {
+    const bf  = barre.fret;
+    const bLo = 5 - barre.to_str;
+    const bHi = 5 - barre.from_str;
+    if (bf >= sf && bf < sf+nf) {
+      const bY = ny(bf), bX1 = sx(bLo), bX2 = sx(bHi);
+      g += `<rect x="${bX1}" y="${bY-R}" width="${bX2-bX1}" height="${2*R}" rx="${R}" ry="${R}" fill="#222"/>`;
+    }
+  }
+
+  // ドット / ○ / ×
+  disp.forEach((fret, i) => {
+    const x = sx(i);
+    if (fret === -1) {
+      const my=ly(0)-13, d=5;
+      g += `<line x1="${x-d}" y1="${my-d}" x2="${x+d}" y2="${my+d}" stroke="#d00" stroke-width="2.5" stroke-linecap="round"/>`;
+      g += `<line x1="${x+d}" y1="${my-d}" x2="${x-d}" y2="${my+d}" stroke="#d00" stroke-width="2.5" stroke-linecap="round"/>`;
+    } else if (fret === 0) {
+      g += `<circle cx="${x}" cy="${ly(0)-12}" r="7" fill="none" stroke="#222" stroke-width="2"/>`;
+    } else if (fret >= sf && fret < sf+nf) {
+      let cov = false;
+      if (barre) {
+        const orig = 5-i;
+        if (fret===barre.fret && orig>=barre.from_str && orig<=barre.to_str) cov=true;
+      }
+      if (!cov)
+        g += `<circle cx="${x}" cy="${ny(fret)}" r="${R}" fill="#222"/>`;
+    }
+  });
+
+  g += '</svg>';
+  return g;
+}
+
+// ============================================================
+// 移動コスト計算
+// ============================================================
+function transCost(v1, v2, diff2) {
+  const p1 = v1.map((f,i)=>[i,f]).filter(([,f])=>f>0);
+  const p2 = v2.map((f,i)=>[i,f]).filter(([,f])=>f>0);
+  if (!p1.length || !p2.length) return diff2 * 0.5;
+  let move = 0;
+  p2.forEach(([s2,f2]) => {
+    move += Math.min(...p1.map(([s1,f1]) => Math.abs(s1-s2) + Math.abs(f1-f2)));
+  });
+  const c1 = p1.reduce((a,[,f])=>a+f,0)/p1.length;
+  const c2 = p2.reduce((a,[,f])=>a+f,0)/p2.length;
+  return Math.abs(c1-c2)*1.5 + move + diff2*0.4;
+}
+
+function bestVidx(chordName, fromV) {
+  const vs = CHORD_DB[chordName]; if (!vs) return 0;
+  let best=0, bestC=Infinity;
+  vs.forEach((v,i) => { const c=transCost(fromV,v.voicing,v.difficulty); if(c<bestC){bestC=c;best=i;} });
+  return best;
+}
+
+// ============================================================
+// 状態
+// ============================================================
+let currentChord = '';
+let progression  = [];   // [{chord, vidx}]
+
+// ============================================================
+// ルート音ボタン
+// ============================================================
+function populateRootBar() {
+  const bar = document.getElementById('root-bar');
+  let h = '<span class="root-bar-label">ルート音から探す:</span>';
+  ROOTS.forEach(r => {
+    h += `<button class="root-btn" data-root="${r}" onclick="filterByRoot('${r}')">${r}</button>`;
+  });
+  h += `<button class="root-btn" data-root="" onclick="filterByRoot('')">全て</button>`;
+  bar.innerHTML = h;
+}
+
+function filterByRoot(root) {
+  document.querySelectorAll('.root-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.root === root)
+  );
+  const inp = document.getElementById('chord-input');
+  inp.value = '';
+  inp.focus();          // 先にfocus（onfocusで全件表示される）
+  // ↓ そのあとで絞り込み結果に上書きする
+  const names = root === '' ? CHORD_NAMES : CHORD_NAMES.filter(n => getRoot(n) === root);
+  buildDD(names);
+  currentChord = '';
+  document.getElementById('add-btn').disabled = true;
+  document.getElementById('chord-display').innerHTML = '';
+}
+
+// ============================================================
+// ドロップダウン
+// ============================================================
+let ddFocus = -1;
+
+function filterDropdown() {
+  const q = document.getElementById('chord-input').value.trim();
+  const matched = q === ''
+    ? CHORD_NAMES
+    : CHORD_NAMES.filter(n => n.toLowerCase().startsWith(q.toLowerCase()));
+  buildDD(matched);
+  currentChord = CHORD_DB[q] ? q : '';
+  document.getElementById('add-btn').disabled = !currentChord;
+  renderSearch();
+}
+
+function buildDD(names) {
+  const dd = document.getElementById('chord-dropdown');
+  if (!names.length) {
+    dd.innerHTML = '<div class="dd-item" style="color:#bbb;cursor:default">該当なし</div>';
+    dd.style.display = 'block';
+    return;
+  }
+  dd.innerHTML = names.map(n =>
+    `<div class="dd-item" data-name="${n}" onmousedown="selectChord('${n}')">${n}</div>`
+  ).join('');
+  dd.style.display = 'block';
+  ddFocus = -1;
+}
+
+function showDropdown() { filterDropdown(); }
+
+function selectChord(name) {
+  if (!CHORD_DB[name]) return;
+  document.getElementById('chord-input').value = name;
+  document.getElementById('chord-dropdown').style.display = 'none';
+  currentChord = name;
+  document.getElementById('add-btn').disabled = false;
+  renderSearch();
+}
+
+function ddKeyNav(e) {
+  const dd = document.getElementById('chord-dropdown');
+  const items = dd.querySelectorAll('.dd-item[data-name]');
+  if (!items.length) return;
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    ddFocus = Math.min(ddFocus+1, items.length-1);
+    items.forEach((el,i) => el.classList.toggle('focused', i===ddFocus));
+    if (items[ddFocus]) items[ddFocus].scrollIntoView({block:'nearest'});
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    ddFocus = Math.max(ddFocus-1, 0);
+    items.forEach((el,i) => el.classList.toggle('focused', i===ddFocus));
+    if (items[ddFocus]) items[ddFocus].scrollIntoView({block:'nearest'});
+  } else if (e.key === 'Enter') {
+    if (ddFocus >= 0 && items[ddFocus]) selectChord(items[ddFocus].dataset.name);
+  } else if (e.key === 'Escape') {
+    dd.style.display = 'none';
+  }
+}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.chord-select-wrap') && !e.target.closest('.root-bar'))
+    document.getElementById('chord-dropdown').style.display = 'none';
+});
+
+// ============================================================
+// コード検索表示
+// ============================================================
+function renderSearch() {
+  const el = document.getElementById('chord-display');
+  if (!currentChord || !CHORD_DB[currentChord]) { el.innerHTML=''; return; }
+  const vs = CHORD_DB[currentChord];
+  let h = `<div class="section-title">「${currentChord}」のコードフォーム（左利き表示）</div>`;
+  h += '<div class="chord-grid">';
+  vs.forEach(v => {
+    const svg   = chordToSVG(v.voicing, v.barre, v.label);
+    const stars = '★'.repeat(v.difficulty) + '☆'.repeat(10-v.difficulty);
+    h += `<div class="chord-card">
+      ${svg}
+      <div class="chord-card-label">${v.label}</div>
+      <div class="diff-stars">難易度: ${stars}</div>
+    </div>`;
+  });
+  h += '</div>';
+  el.innerHTML = h;
+}
+
+// ============================================================
+// 進行に追加
+// ============================================================
+function addToProg() {
+  if (!currentChord || !CHORD_DB[currentChord]) return;
+  let vi = 0;
+  if (progression.length) {
+    const last = progression[progression.length-1];
+    const lastV = CHORD_DB[last.chord][last.vidx].voicing;
+    vi = bestVidx(currentChord, lastV);
+  } else {
+    const vs = CHORD_DB[currentChord];
+    vi = vs.reduce((bi,v,i) => v.difficulty < vs[bi].difficulty ? i : bi, 0);
+  }
+  progression.push({chord: currentChord, vidx: vi});
+  renderProg();
+  showTab('prog');
+}
+
+// ============================================================
+// コード進行タブ描画
+// ============================================================
+function renderProg() {
+  const dispEl = document.getElementById('prog-display');
+  const costEl = document.getElementById('prog-cost');
+  const btnEl  = document.getElementById('prog-buttons');
+
+  if (!progression.length) {
+    dispEl.innerHTML = '<div class="empty-msg">コード検索タブでコードを追加してください</div>';
+    costEl.innerHTML = '';
+    btnEl.innerHTML  = '';
+    return;
+  }
+
+  // コード図行
+  let h = '';
+  progression.forEach(({chord, vidx}, pi) => {
+    if (pi > 0) h += '<div class="prog-arrow">→</div>';
+    const vs = CHORD_DB[chord];
+    const v  = vs[vidx];
+    const svg = chordToSVG(v.voicing, v.barre, chord);
+    const opts = vs.map((vv,i) =>
+      `<option value="${i}" ${i===vidx?'selected':''}>${vv.label}</option>`
+    ).join('');
+    h += `<div class="prog-item">
+      ${svg}
+      <select class="prog-form-sel" onchange="changeVI(${pi},this.value)">${opts}</select>
+      <button class="prog-del-btn" onclick="delProg(${pi})">🗑 削除</button>
+    </div>`;
+  });
+  dispEl.innerHTML = h;
+
+  // 移動コスト
+  if (progression.length >= 2) {
+    let ch = '<div class="cost-section"><div class="section-title" style="margin-bottom:12px">各コード間の移動難易度</div>';
+    for (let i=1; i<progression.length; i++) {
+      const {chord:c1,vidx:vi1} = progression[i-1];
+      const {chord:c2,vidx:vi2} = progression[i];
+      const v2  = CHORD_DB[c2][vi2];
+      const cost = transCost(CHORD_DB[c1][vi1].voicing, v2.voicing, v2.difficulty);
+      const pct  = Math.min(cost / 25 * 100, 100);
+      ch += `<div class="cost-row">
+        <span class="cost-chord">${c1} → ${c2}</span>
+        <div class="cost-bar-wrap"><div class="cost-bar-fill" style="width:${pct}%"></div></div>
+        <span class="cost-num">${cost.toFixed(1)}</span>
+      </div>`;
+    }
+    ch += '</div>';
+    costEl.innerHTML = ch;
+  } else { costEl.innerHTML = ''; }
+
+  // ボタン
+  btnEl.innerHTML = `<div class="btn-row">
+    <button class="btn-opt" onclick="optimizeAll()">🔄 全フォームを自動最適化</button>
+    <button class="btn-clr" onclick="clearProg()">🗑 全削除</button>
+  </div>`;
+}
+
+function changeVI(pi, vi) {
+  progression[pi].vidx = parseInt(vi);
+  renderProg();
+}
+
+function delProg(pi) {
+  progression.splice(pi, 1);
+  renderProg();
+}
+
+function clearProg() {
+  if (confirm('コード進行をすべて削除しますか？')) {
+    progression = [];
+    renderProg();
+  }
+}
+
+function optimizeAll() {
+  for (let i=1; i<progression.length; i++) {
+    const {chord:pc, vidx:pv} = progression[i-1];
+    progression[i].vidx = bestVidx(progression[i].chord, CHORD_DB[pc][pv].voicing);
+  }
+  renderProg();
+}
+
+// ============================================================
+// タブ切り替え
+// ============================================================
+function showTab(name) {
+  document.querySelectorAll('.tab-btn').forEach((b, i) =>
+    b.classList.toggle('active', ['search','prog'][i] === name)
+  );
+  document.getElementById('tab-search').classList.toggle('active', name==='search');
+  document.getElementById('tab-prog').classList.toggle('active',   name==='prog');
+}
+
+// ============================================================
+// 初期化
+// ============================================================
+populateRootBar();
+renderProg();
+</script>
+</body>
+</html>
